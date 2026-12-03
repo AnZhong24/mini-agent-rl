@@ -42,7 +42,7 @@ def git_commit() -> str:
     try:
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         sha = subprocess.check_output(["git", "-C", root, "rev-parse", "--short", "HEAD"], text=True).strip()
-        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain"], text=True).strip()
+        dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--untracked-files=no"], text=True).strip()
         return sha + ("-dirty" if dirty else "")
     except Exception:
         return "unknown"

@@ -1,0 +1,41 @@
+{
+  "config": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "run_name": "grpo_qwen2.5_1.5b",
+    "out_root": "runs",
+    "steps": 200,
+    "prompts_per_step": 32,
+    "group_size": 8,
+    "max_turns": 4,
+    "max_response_tokens": 1536,
+    "temperature": 1.0,
+    "lr": 1e-06,
+    "micro_batch_size": 4,
+    "num_minibatches": 2,
+    "kl_coef": 0.0,
+    "no_prefix_caching": false,
+    "async_rollout": true,
+    "tool_backend": "process",
+    "vllm_gpu_mem": 0.85,
+    "eval_every": 25,
+    "eval_size": 500,
+    "ckpt_every": 50,
+    "seed": 0,
+    "resume": true,
+    "save_final": true
+  },
+  "git_commit": "73ae6ab-dirty",
+  "env": {
+    "python": "3.12.3",
+    "host": "acclnode06",
+    "slurm_job_id": "92591",
+    "torch": "2.10.0+cu128",
+    "vllm": "0.19.1",
+    "transformers": "5.9.0",
+    "gpus": [
+      "NVIDIA A100 80GB PCIe",
+      "NVIDIA A100 80GB PCIe"
+    ]
+  },
+  "started": "2026-12-03 12:34:20"
+}
