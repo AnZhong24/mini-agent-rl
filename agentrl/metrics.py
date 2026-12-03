@@ -71,7 +71,7 @@ def agent_rollout_stats(trajs, group_size: int, st: dict) -> dict:
         "rollout_tool_seconds": st.get("tool_seconds", 0.0),
         "gen_tokens_per_s": sum(policy_tokens) / st["gen_seconds"] if st.get("gen_seconds") else 0.0,
         "prefill_tokens_submitted": st.get("prefill_tokens_submitted", 0),
-        "num_turns": len(st.get("turns", [])),
+        "num_turns": st.get("num_turns", len(st.get("turns", []))),
     }
     sub = st.get("prefill_tokens_submitted", 0)
     out["prefill_tokens_cached"] = st.get("prefill_tokens_cached", 0)
