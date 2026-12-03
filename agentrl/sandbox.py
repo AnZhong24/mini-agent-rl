@@ -1,0 +1,70 @@
+"""Minimal Python tool sandbox: run model-written code in a subprocess.
+
+Isolation is intentionally light (separate process, timeout, memory/CPU rlimits,
+temp cwd, isolated interpreter). Good enough for arithmetic; NOT a security
+boundary for untrusted workloads (use containers / gVisor / firecracker there).
+"""
+
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+
+
+@dataclass
+class ToolResult:
+    output: str
+    ok: bool
+    seconds: float
+
+
+def _limits(mem_mb: int, cpu_s: int):
+    def apply():
+        for lim, val in ((resource.RLIMIT_AS, mem_mb << 20), (resource.RLIMIT_CPU, cpu_s)):
+            try:
+                resource.setrlimit(lim, (val, val))
+            except (ValueError, OSError):  # e.g. RLIMIT_AS is unsupported on macOS
+                pass
+    return apply
+
+
+def run_python(code: str, timeout: float = 5.0, max_output_chars: int = 512, mem_mb: int = 1024) -> ToolResult:
+    t0 = time.perf_counter()
+    with tempfile.TemporaryDirectory() as cwd:
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-I", "-c", code],
+                cwd=cwd, capture_output=True, text=True, timeout=timeout,
+                preexec_fn=_limits(mem_mb, int(timeout) + 1), start_new_session=True,
+                env={"PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1"},
+            )
+            ok = proc.returncode == 0
+            err_lines = proc.stderr.strip().splitlines()
+            out = proc.stdout if ok else proc.stdout + (err_lines[-1] if err_lines else "error")
+            if ok and not out.strip():
+                out = "(no output; use print() to see values)"
+        except subprocess.TimeoutExpired:
+            ok, out = False, f"TimeoutError: execution exceeded {timeout}s"
+    if len(out) > max_output_chars:
+        out = out[:max_output_chars] + "...(truncated)"
+    return ToolResult(out.strip(), ok, time.perf_counter() - t0)
+
+
+class ToolExecutor:
+    """Runs a batch of tool calls either sequentially or in a thread pool.
+
+    Each call is its own subprocess, so threads give real parallelism.
+    """
+
+    def __init__(self, parallel: bool = True, max_workers: int = 32, timeout: float = 5.0):
+        self.parallel = parallel
+        self.timeout = timeout
+        self.pool = ThreadPoolExecutor(max_workers=max_workers) if parallel else None
+
+    def run_batch(self, codes: list[str]) -> list[ToolResult]:
+        if self.pool is None:
+            return [run_python(c, self.timeout) for c in codes]
+        return list(self.pool.map(lambda c: run_python(c, self.timeout), codes))

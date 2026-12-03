@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+logs/
+runs/*/latest.pt
+runs/*/final_hf/
+runs/smoke/
+outputs/
+*.tmp
+.DS_Store
