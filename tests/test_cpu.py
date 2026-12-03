@@ -76,6 +76,8 @@ class TestAgentPieces(unittest.TestCase):
         self.assertFalse(r.ok)
         self.assertIn("Timeout", r.output)
         self.assertIn("no output", run_python("x = 1").output)
+        self.assertEqual(run_python("x = 6\nx * 7").output, "42")       # notebook-style last expr
+        self.assertEqual(run_python("x = 6\nprint(x)").output, "6")      # no double print
         outs = ToolExecutor(parallel=True).run_batch(["print(1)", "print(2)"])
         self.assertEqual([o.output for o in outs], ["1", "2"])
 

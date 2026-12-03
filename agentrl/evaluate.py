@@ -17,5 +17,5 @@ def evaluate(engine: AgentRolloutEngine, problems: list[Problem]) -> dict:
     score(engine, trajs, gold)
     s = agent_rollout_stats(trajs, 1, st)
     keep = ["accuracy", "tool_calls_per_traj", "tool_error_rate", "frac_using_tool",
-            "truncated_frac", "resp_len_mean", "rollout_wall_seconds"]
+            "truncated_frac", "fake_output_frac", "resp_len_mean", "rollout_wall_seconds"]
     return {k: s[k] for k in keep} | {"num_problems": len(problems)}

@@ -19,6 +19,9 @@ from agentrl.data import Problem, build_messages
 from agentrl.sandbox import ToolExecutor
 
 TOOL_OPEN, TOOL_CLOSE = "<python>", "</python>"
+# If the policy starts writing a tool result itself, it is hallucinating one:
+# stop the trajectory there (it then has no \\boxed answer -> reward 0).
+OBS_OPEN = "<output>"
 
 
 @dataclass
@@ -121,7 +124,7 @@ class AgentRolloutEngine:
                 st["prefill_tokens_submitted"] += ctx
                 params.append(SamplingParams(
                     temperature=temperature, top_p=top_p, max_tokens=budget, logprobs=0,
-                    stop=[TOOL_CLOSE] if turn < self.max_turns else None,
+                    stop=[TOOL_CLOSE, OBS_OPEN] if turn < self.max_turns else [OBS_OPEN],
                     include_stop_str_in_output=True,
                     seed=None if seed is None else seed * 1_000_003 + i * 101 + turn,
                 ))
@@ -148,6 +151,8 @@ class AgentRolloutEngine:
                 t.rollout_logprobs += lps
                 if c.finish_reason == "stop" and c.stop_reason == TOOL_CLOSE:
                     calls.append((t, extract_code(c.text)))
+                elif c.finish_reason == "stop" and c.stop_reason == OBS_OPEN:
+                    t.done, t.finish_reason = True, "fake_output"
                 else:
                     t.done, t.finish_reason = True, c.finish_reason or "stop"
 

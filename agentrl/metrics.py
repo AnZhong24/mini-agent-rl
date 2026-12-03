@@ -59,6 +59,7 @@ def agent_rollout_stats(trajs, group_size: int, st: dict) -> dict:
         "truncated_frac": sum(t.finish_reason == "length" for t in trajs) / n,
         "tool_calls_per_traj": sum(t.num_tool_calls for t in trajs) / n,
         "tool_error_rate": sum(t.num_tool_errors for t in trajs) / max(sum(t.num_tool_calls for t in trajs), 1),
+        "fake_output_frac": sum(t.finish_reason == "fake_output" for t in trajs) / n,
         "frac_using_tool": sum(t.num_tool_calls > 0 for t in trajs) / n,
         "policy_tokens": sum(policy_tokens),
         "resp_len_mean": mean_len,

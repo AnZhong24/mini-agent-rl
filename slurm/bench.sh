@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J agentrl-bench
 #SBATCH -p mc
-#SBATCH --gres=gpu:a100:2
+#SBATCH --gres=gpu:a100:1
 #SBATCH -c 32
 #SBATCH --mem=128G
 #SBATCH -t 03:00:00

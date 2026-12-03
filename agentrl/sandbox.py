@@ -5,6 +5,7 @@ temp cwd, isolated interpreter). Good enough for arithmetic; NOT a security
 boundary for untrusted workloads (use containers / gVisor / firecracker there).
 """
 
+import ast
 import resource
 import subprocess
 import sys
@@ -31,12 +32,27 @@ def _limits(mem_mb: int, cpu_s: int):
     return apply
 
 
+def auto_print_last_expr(code: str) -> str:
+    """Like a notebook cell: if the last statement is a bare expression, print its value."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code  # let the interpreter report the error
+    if not tree.body or not isinstance(tree.body[-1], ast.Expr):
+        return code
+    last = tree.body[-1].value
+    if isinstance(last, ast.Call) and isinstance(last.func, ast.Name) and last.func.id == "print":
+        return code
+    tree.body[-1] = ast.Expr(ast.Call(ast.Name("print", ast.Load()), [last], []))
+    return ast.unparse(ast.fix_missing_locations(tree))
+
+
 def run_python(code: str, timeout: float = 5.0, max_output_chars: int = 512, mem_mb: int = 1024) -> ToolResult:
     t0 = time.perf_counter()
     with tempfile.TemporaryDirectory() as cwd:
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", "-c", code],
+                [sys.executable, "-I", "-c", auto_print_last_expr(code)],
                 cwd=cwd, capture_output=True, text=True, timeout=timeout,
                 preexec_fn=_limits(mem_mb, int(timeout) + 1), start_new_session=True,
                 env={"PATH": "/usr/bin:/bin", "OMP_NUM_THREADS": "1"},
