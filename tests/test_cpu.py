@@ -80,6 +80,8 @@ class TestAgentPieces(unittest.TestCase):
         self.assertEqual(run_python("x = 6\nprint(x)").output, "6")      # no double print
         outs = ToolExecutor(parallel=True).run_batch(["print(1)", "print(2)"])
         self.assertEqual([o.output for o in outs], ["1", "2"])
+        outs = ToolExecutor(parallel=True, backend="process", max_workers=2).run_batch(["print(3)", "4"])
+        self.assertEqual([o.output for o in outs], ["3", "4"])
 
     def test_prompt_sampler_deterministic(self):
         from agentrl.utils import PromptSampler

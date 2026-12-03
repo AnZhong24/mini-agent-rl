@@ -70,17 +70,30 @@ def run_python(code: str, timeout: float = 5.0, max_output_chars: int = 512, mem
 
 
 class ToolExecutor:
-    """Runs a batch of tool calls either sequentially or in a thread pool.
+    """Runs tool calls sequentially, in a thread pool, or in a process pool.
 
-    Each call is its own subprocess, so threads give real parallelism.
+    backend="thread":  each call is its own subprocess, so threads already run in
+                       parallel -- but the threads that babysit those subprocesses
+                       (pipes, waits) live in *our* process and contend for the GIL.
+    backend="process": the babysitting happens in separate worker processes; the
+                       main process (which also drives the in-process vLLM engine)
+                       only receives results. Workers are spawned, not forked, so
+                       they never inherit CUDA state.
     """
 
-    def __init__(self, parallel: bool = True, max_workers: int = 32, timeout: float = 5.0):
-        self.parallel = parallel
-        self.timeout = timeout
-        self.pool = ThreadPoolExecutor(max_workers=max_workers) if parallel else None
+    def __init__(self, parallel: bool = True, max_workers: int = 32, timeout: float = 5.0,
+                 backend: str = "thread"):
+        self.parallel, self.timeout, self.backend = parallel, timeout, backend
+        if not parallel:
+            self.pool = None
+        elif backend == "process":
+            import multiprocessing as mp
+            from concurrent.futures import ProcessPoolExecutor
+            self.pool = ProcessPoolExecutor(max_workers=max_workers, mp_context=mp.get_context("spawn"))
+        else:
+            self.pool = ThreadPoolExecutor(max_workers=max_workers)
 
     def run_batch(self, codes: list[str]) -> list[ToolResult]:
         if self.pool is None:
             return [run_python(c, self.timeout) for c in codes]
-        return list(self.pool.map(lambda c: run_python(c, self.timeout), codes))
+        return list(self.pool.map(run_python, codes, [self.timeout] * len(codes)))

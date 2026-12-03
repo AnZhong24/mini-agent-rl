@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--no-prefix-caching", action="store_true")
     ap.add_argument("--async-rollout", action="store_true", help="per-trajectory async agent loop")
+    ap.add_argument("--tool-backend", default="thread", choices=["thread", "process"])
     ap.add_argument("--sequential-tools", action="store_true")
     ap.add_argument("--gpu-mem", type=float, default=0.85)
     ap.add_argument("--seed", type=int, default=0)
@@ -41,7 +42,7 @@ def main():
     problems = load_gsm8k("train", limit=args.num_prompts, seed=args.seed)
     gold = {p.idx: p.gold for p in problems}
     engine = AgentRolloutEngine(args.model, gpu_memory_utilization=args.gpu_mem,
-                                enable_prefix_caching=not args.no_prefix_caching, async_rollout=args.async_rollout,
+                                enable_prefix_caching=not args.no_prefix_caching, async_rollout=args.async_rollout, tool_backend=args.tool_backend,
                                 tool_parallel=not args.sequential_tools, seed=args.seed,
                                 max_turns=args.max_turns, max_response_tokens=args.max_response_tokens)
 

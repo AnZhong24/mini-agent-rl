@@ -57,6 +57,7 @@ class AgentRolloutEngine:
         max_turns: int = 4,
         max_response_tokens: int = 1536,
         async_rollout: bool = False,
+        tool_backend: str = "thread",
     ):
         # In-process engine: lets the trainer hand GPU tensors to vLLM directly
         # (no pickling) when syncing weights.
@@ -73,7 +74,7 @@ class AgentRolloutEngine:
             disable_log_stats=False,  # needed for prefix-cache hit counters
         )
         self.tokenizer = self.llm.get_tokenizer()
-        self.tools = ToolExecutor(parallel=tool_parallel, timeout=tool_timeout)
+        self.tools = ToolExecutor(parallel=tool_parallel, timeout=tool_timeout, backend=tool_backend)
         self.max_turns = max_turns
         self.max_response_tokens = max_response_tokens
         self.max_model_len = max_model_len
@@ -258,8 +259,7 @@ class AgentRolloutEngine:
                     code = self._absorb_generation(trajs[i], o, st)
                     if code is not None:
                         timeout = self.tools.timeout
-                        pending[pool.submit(run_python, code, timeout) if code else
-                                pool.submit(lambda: None)] = (i, code)
+                        pending[pool.submit(run_python, code, timeout)] = (i, code)
                         st["tool_calls_total"] += 1
             else:
                 t0 = time.perf_counter()

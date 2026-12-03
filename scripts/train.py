@@ -43,6 +43,7 @@ def parse_args():
     ap.add_argument("--kl-coef", type=float, default=0.0)
     ap.add_argument("--no-prefix-caching", action="store_true")
     ap.add_argument("--async-rollout", action="store_true", help="per-trajectory async agent loop")
+    ap.add_argument("--tool-backend", default="thread", choices=["thread", "process"])
     ap.add_argument("--vllm-gpu-mem", type=float, default=0.85)
     ap.add_argument("--eval-every", type=int, default=25)
     ap.add_argument("--eval-size", type=int, default=500)
@@ -67,7 +68,7 @@ def main():
     sampler = PromptSampler(len(train_set), args.prompts_per_step, args.seed)
 
     engine = AgentRolloutEngine(args.model, gpu_memory_utilization=args.vllm_gpu_mem,
-                                enable_prefix_caching=not args.no_prefix_caching, async_rollout=args.async_rollout, seed=args.seed,
+                                enable_prefix_caching=not args.no_prefix_caching, async_rollout=args.async_rollout, tool_backend=args.tool_backend, seed=args.seed,
                                 max_turns=args.max_turns, max_response_tokens=args.max_response_tokens)
     trainer = GRPOTrainer(args.model, device="cuda:1", lr=args.lr, micro_batch_size=args.micro_batch_size,
                           num_minibatches=args.num_minibatches, kl_coef=args.kl_coef)
