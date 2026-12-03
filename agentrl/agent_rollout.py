@@ -86,17 +86,6 @@ class AgentRolloutEngine:
     def decode(self, ids: list[int]) -> str:
         return self.tokenizer.decode(ids, skip_special_tokens=False)
 
-    def prefix_cache_counters(self) -> dict:
-        """Cumulative (queries, hits) in tokens from vLLM's metrics; {} if unavailable."""
-        out = {}
-        try:
-            for m in self.llm.get_metrics():
-                if m.name in ("vllm:prefix_cache_queries", "vllm:prefix_cache_hits"):
-                    out[m.name.split(":")[1]] = out.get(m.name.split(":")[1], 0) + m.value
-        except Exception:
-            pass
-        return out
-
     def load_weights(self, named_tensors: list) -> None:
         """Push new policy weights into the running engine (HF parameter names)."""
         self.llm.apply_model(lambda model: model.load_weights(named_tensors))
@@ -114,8 +103,7 @@ class AgentRolloutEngine:
             trajs.extend(Trajectory(p.idx, ids) for _ in range(group_size))
 
         st = {"gen_seconds": 0.0, "tool_seconds": 0.0, "prefill_tokens_submitted": 0,
-              "turns": []}
-        cache0 = self.prefix_cache_counters()
+              "prefill_tokens_cached": 0, "turns": []}
         t_start = time.perf_counter()
 
         for turn in range(self.max_turns + 1):
@@ -148,6 +136,8 @@ class AgentRolloutEngine:
             calls = []
             new_tokens = 0
             for t, o in zip(active, outs):
+                # tokens of this request's prompt served from the prefix cache (not recomputed)
+                st["prefill_tokens_cached"] += o.num_cached_tokens or 0
                 c = o.outputs[0]
                 ids = list(c.token_ids)
                 new_tokens += len(ids)
@@ -179,8 +169,4 @@ class AgentRolloutEngine:
                                 "gen_seconds": gen_s, "tool_calls": len(calls), "tool_seconds": tool_s})
 
         st["wall_seconds"] = time.perf_counter() - t_start
-        cache1 = self.prefix_cache_counters()
-        if cache1:
-            st["prefix_cache_queries"] = cache1.get("prefix_cache_queries", 0) - cache0.get("prefix_cache_queries", 0)
-            st["prefix_cache_hits"] = cache1.get("prefix_cache_hits", 0) - cache0.get("prefix_cache_hits", 0)
         return trajs, st

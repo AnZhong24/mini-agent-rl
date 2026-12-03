@@ -72,8 +72,8 @@ def agent_rollout_stats(trajs, group_size: int, st: dict) -> dict:
         "prefill_tokens_submitted": st.get("prefill_tokens_submitted", 0),
         "num_turns": len(st.get("turns", [])),
     }
-    if "prefix_cache_queries" in st:
-        out["prefix_cache_queries"] = st["prefix_cache_queries"]
-        out["prefix_cache_hits"] = st["prefix_cache_hits"]
-        out["prefix_cache_hit_rate"] = st["prefix_cache_hits"] / max(st["prefix_cache_queries"], 1)
+    sub = st.get("prefill_tokens_submitted", 0)
+    out["prefill_tokens_cached"] = st.get("prefill_tokens_cached", 0)
+    out["prefill_tokens_computed"] = sub - out["prefill_tokens_cached"]
+    out["prefix_cache_hit_rate"] = out["prefill_tokens_cached"] / max(sub, 1)
     return out

@@ -89,13 +89,56 @@ class PromptSampler:
         return perm[k * self.bs:(k + 1) * self.bs]
 
 
-def save_checkpoint(path: str, trainer_state: dict, step: int, extra: dict) -> None:
+def _to_cpu(obj):
     import torch
-    tmp = path + ".tmp"
-    torch.save({"trainer": trainer_state, "step": step, "extra": extra,
-                "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all(),
-                "py_rng": random.getstate()}, tmp)
-    os.replace(tmp, path)  # atomic: a crash never leaves a half-written "latest"
+    if isinstance(obj, torch.Tensor):
+        return obj.detach().to("cpu", copy=True)
+    if isinstance(obj, dict):
+        return {k: _to_cpu(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(_to_cpu(v) for v in obj)
+    return obj
+
+
+class AsyncCheckpointer:
+    """Snapshot GPU state to CPU (blocking, seconds), then write to disk in a
+    background thread (minutes on NFS) while training continues.
+
+    Only one write is in flight; a new save waits for the previous one first.
+    The file is written to *.tmp and atomically renamed, so a crash never
+    leaves a half-written "latest" checkpoint.
+    """
+
+    def __init__(self):
+        self._thread = None
+        self.last_write_seconds = None
+
+    def save(self, path: str, trainer_state: dict, step: int, extra: dict) -> float:
+        import threading
+        import torch
+        self.wait()
+        t0 = time.perf_counter()
+        payload = {"trainer": _to_cpu(trainer_state), "step": step, "extra": extra,
+                   "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all(),
+                   "py_rng": random.getstate()}
+        blocking = time.perf_counter() - t0
+
+        def write():
+            t1 = time.perf_counter()
+            tmp = path + ".tmp"
+            torch.save(payload, tmp)
+            os.replace(tmp, path)
+            self.last_write_seconds = time.perf_counter() - t1
+            print(f"checkpoint step {step} written in background ({self.last_write_seconds:.1f}s)", flush=True)
+
+        self._thread = threading.Thread(target=write, daemon=False)
+        self._thread.start()
+        return blocking
+
+    def wait(self) -> None:
+        if self._thread is not None:
+            self._thread.join()
+            self._thread = None
 
 
 def load_checkpoint(path: str) -> dict:

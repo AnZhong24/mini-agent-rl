@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--out", default="results/bench")
+    ap.add_argument("--dump", type=int, default=0, help="write N decoded trajectories for inspection")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
@@ -57,6 +58,12 @@ def main():
         s["end_to_end_seconds"] = time.perf_counter() - t0
         s["turns"] = st["turns"]
         runs.append(s)
+        if args.dump and r == 0:
+            with open(os.path.join(args.out, f"{args.tag}_samples.txt"), "w") as f:
+                for t in trajs[:args.dump]:
+                    f.write(f"===== problem {t.problem_idx} gold={gold[t.problem_idx]} reward={t.reward} "
+                            f"tools={t.num_tool_calls} errors={t.num_tool_errors} finish={t.finish_reason}\n")
+                    f.write(engine.decode(t.response_ids) + "\n")
         print(f"[{args.tag}] repeat {r}: wall={s['rollout_wall_seconds']:.1f}s "
               f"gen={s['rollout_gen_seconds']:.1f}s tool={s['rollout_tool_seconds']:.1f}s "
               f"acc={s['accuracy']:.3f} hit={s.get('prefix_cache_hit_rate', float('nan')):.3f}", flush=True)

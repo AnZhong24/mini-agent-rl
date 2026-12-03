@@ -23,7 +23,7 @@ from agentrl.evaluate import evaluate, score  # noqa: E402
 from agentrl.grpo import GRPOTrainer  # noqa: E402
 from agentrl.metrics import agent_rollout_stats  # noqa: E402
 from agentrl.utils import (PhaseTimer, PromptSampler, append_jsonl, env_info, git_commit,  # noqa: E402
-                           load_checkpoint, save_checkpoint, write_json)
+                           AsyncCheckpointer, load_checkpoint, write_json)
 
 
 def parse_args():
@@ -89,6 +89,7 @@ def main():
         append_jsonl(eval_path, {"step": 0, **evaluate(engine, eval_set)})
 
     timer = PhaseTimer()
+    ckpt = AsyncCheckpointer()
     for step in range(start, args.steps):
         t_step = time.perf_counter()
         for d in (0, 1):
@@ -126,10 +127,10 @@ def main():
         if (step + 1) % args.eval_every == 0 or step + 1 == args.steps:
             append_jsonl(eval_path, {"step": step + 1, **evaluate(engine, eval_set)})
         if (step + 1) % args.ckpt_every == 0 or step + 1 == args.steps:
-            t0 = time.perf_counter()
-            save_checkpoint(ckpt_path, trainer.state(), step + 1, {"run_name": args.run_name})
-            print(f"checkpoint saved at step {step + 1} ({time.perf_counter() - t0:.1f}s)", flush=True)
+            blocking = ckpt.save(ckpt_path, trainer.state(), step + 1, {"run_name": args.run_name})
+            print(f"checkpoint snapshot at step {step + 1} (blocking {blocking:.1f}s)", flush=True)
 
+    ckpt.wait()
     if args.save_final:
         final = os.path.join(run_dir, "final_hf")
         trainer.model.to(torch.bfloat16).save_pretrained(final, safe_serialization=True)
