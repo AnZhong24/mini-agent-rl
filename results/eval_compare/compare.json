@@ -1,0 +1,25 @@
+{
+  "n": 1319,
+  "strict": {
+    "base_acc": 0.7255496588324488,
+    "trained_acc": 0.7763457164518575,
+    "delta": 0.05079605761940864,
+    "gained": 153,
+    "lost": 86,
+    "mcnemar_p": 1.7425159142614265e-05
+  },
+  "lenient": {
+    "base_acc": 0.7452615617892343,
+    "trained_acc": 0.7763457164518575,
+    "delta": 0.0310841546626232,
+    "gained": 130,
+    "lost": 89,
+    "mcnemar_p": 0.00673823441845581
+  },
+  "base_boxed_rate": 0.9658832448824868,
+  "base_tool_use_rate": 0.0037907505686125853,
+  "base_resp_len_mean": 313.05837755875666,
+  "trained_boxed_rate": 0.9916603487490523,
+  "trained_tool_use_rate": 0.0,
+  "trained_resp_len_mean": 288.40485216072784
+}

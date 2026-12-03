@@ -97,9 +97,19 @@ Mean step time is 16.0 s (wall clock for 200 steps incl. 9 evaluations: 60 min):
 
 What we learned:
 
-1. **Accuracy +4.6 points (70.2% → 74.8%)**, most of it in the first 25–50 steps. With ~±2
-   points of sampling noise on 500 problems this is likely real, but we have not yet separated
-   better *formatting* (the metric requires `\boxed{}`) from better *reasoning*.
+1. **The gain is real, and mostly not formatting.** Most of it arrives in the first 25–50 steps.
+   A paired re-evaluation of the base and final models on the **full** GSM8K test set
+   (1319 problems, greedy, [`scripts/eval_compare.py`](scripts/eval_compare.py),
+   [results](results/eval_compare/compare.json)):
+
+   | scoring | base | trained | Δ | fixed / broken | McNemar p |
+   |---|---|---|---|---|---|
+   | strict (`\boxed{}` required, = training reward) | 72.6% | 77.6% | +5.1 pts | 153 / 86 | 1.7e-5 |
+   | lenient (last number also counts) | 74.5% | 77.6% | +3.1 pts | 130 / 89 | 0.007 |
+
+   About 2 points come from formatting (`\boxed{}` rate 96.6% → 99.2%); the remaining ~3 points
+   are more problems actually solved, and significant. (The 500-problem subset used during
+   training gives 70.2% → 74.8%.)
 2. **The agent stopped using its tool.** Early tool calls failed ~40% of the time and the reward
    only checks the final answer, so GRPO learned that answering directly is safer: tool calls
    per trajectory went 0.22 → 0 within ~20 steps. A tool-success reward or an SFT warm-up on
